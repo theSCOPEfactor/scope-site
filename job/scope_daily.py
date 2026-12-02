@@ -124,14 +124,28 @@ def load_universe():
 
 
 def login():
-    # timeout=30 -> Angel server jawab na ape to kayam latki na rahe
-    # (jo "unexpected keyword argument timeout" error aave to ", timeout=30" kadhi nakho)
-    api = SmartConnect(api_key=os.environ["ANGEL_API_KEY"], timeout=30)
-    totp = pyotp.TOTP(os.environ["ANGEL_TOTP_SECRET"]).now()
-    res = api.generateSession(os.environ["ANGEL_CLIENT_CODE"], os.environ["ANGEL_PASSWORD"], totp)
-    if not res.get("status"):
-        print("Login fail:", res); sys.exit(1)
-    return api
+    """Angel login. GitHub na shared IP par kyarek 'Access denied because of exceeding access rate' aave che -> 5 vaar pharvar prayatn (waiting sathe)."""
+    import random
+    last = None
+    time.sleep(random.uniform(0, 6))                      # ek j samaye 3 job login na kare
+    for i in range(5):
+        try:
+            # timeout=30 -> Angel server jawab na ape to kayam latki na rahe
+            # (jo "unexpected keyword argument timeout" error aave to ", timeout=30" kadhi nakho)
+            api = SmartConnect(api_key=os.environ["ANGEL_API_KEY"], timeout=30)
+            totp = pyotp.TOTP(os.environ["ANGEL_TOTP_SECRET"]).now()
+            res = api.generateSession(os.environ["ANGEL_CLIENT_CODE"], os.environ["ANGEL_PASSWORD"], totp)
+            if res and res.get("status"):
+                return api
+            last = res
+            print("Login fail (try %d):" % (i + 1), res, flush=True)
+        except Exception as e:
+            last = str(e)[:160]
+            print("Login error (try %d):" % (i + 1), last, flush=True)
+        if i < 4:
+            time.sleep(20 * (i + 1) + random.uniform(0, 8))   # 20s, 40s, 60s, 80s
+    print("Login fail (badha prayatn):", last)
+    sys.exit(1)
 
 
 def fetch_hourly(api, token, retries=4, interval="ONE_HOUR", days=LOOKBACK_DAYS, exch="NSE"):
